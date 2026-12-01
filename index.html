@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>designated_target_random_neighbor — VTP designated target eating static cells (random Voronoi neighbour)</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+
+<nav class="tabs">
+  <button data-view="about" class="active">about</button>
+  <button data-view="sim">live simulation</button>
+</nav>
+
+<main>
+  <section id="view-about" class="view active">
+    <h1 class="page-title">designated_target_random_neighbor (Voronoi Topological Perception)</h1>
+    <p class="lede">A field with no static targets: the cells start still, scattered at random, and one designated target moving at constant speed eats them. Every cell it goes over activates and stays attached to it. Next cell: <strong>random Voronoi neighbour</strong>.</p>
+
+    <div class="badge-row">
+      <span class="badge">Voronoi Topological Perception</span>
+      <span class="badge">static random cells</span>
+      <span class="badge">constant-speed designated target</span>
+      <span class="badge">next cell: random Voronoi neighbour</span>
+      <span class="badge">no build step</span>
+    </div>
+
+    <div class="prose">
+      <h2>The field</h2>
+      <p>There are no static targets. The <strong>cells</strong> (the VTP agents) are placed uniformly at random in the square [&minus;H, H]&sup2; (H = 50 by default) and do not move while they are free.</p>
+
+      <h2>The designated target</h2>
+      <ul>
+        <li><strong>Constant speed.</strong> It travels exactly <em>v</em> units per step (0.5 by default) along its route.</li>
+        <li><strong>Eating.</strong> Any free cell within the eat radius (1 by default) of the path it travels is eaten: the cell activates and stays attached to the target for the rest of the run.</li>
+        <li><strong>Choosing the next cell.</strong> It looks at its <strong>Voronoi neighbours</strong> among the free cells, i.e. its Delaunay neighbours in the triangulation of the target plus the free cells (usually 5 or 6 of them), and picks <strong>one of them at random</strong>. It keeps that cell until the cell is eaten, then chooses again. When every cell is eaten it stops.</li>
+      </ul>
+
+      <h2>Attached cells</h2>
+      <p>Eaten cells follow the VTP rules: repulsion from their nearest Delaunay neighbour (magnitude <em>s</em> = transition(distance / L)), alignment with their Delaunay neighbours weighted by &nu;, homing toward the designated target with magnitude 1 &minus; <em>s</em>, and the Voronoi-cell speed governor tanh(<em>l</em> / L). Free cells take part in the triangulation (they push attached cells away) but never move.</p>
+
+      <h2>The graph</h2>
+      <p>Under the simulation, a chart shows how many cells have been eaten so far over the whole run, and can be exported as a PNG. <code>results/eaten_vs_time.svg</code> shows the same curve for 10 random layouts, made with <code>node tools/make_graph.js</code>.</p>
+      <p><img src="results/eaten_vs_time.svg" alt="cells eaten vs time" style="width:100%;max-width:900px" /></p>
+    </div>
+  </section>
+
+  <section id="view-sim" class="view">
+    <h1 class="page-title">Live simulation</h1>
+    <p class="lede">Runs entirely in your browser. Grey = free cells, orange = eaten / attached, red = the designated target, dashed line = the cell it is heading for.</p>
+
+    <div class="sim-frame">
+      <div class="sim-topbar">
+        <span><b>VTP &mdash; designated target</b> &nbsp;|&nbsp; next cell: random Voronoi neighbour</span>
+        <label class="targets-picker">cells N:
+          <select id="numAgents">
+            <option value="100">100</option>
+            <option value="200">200</option>
+            <option value="400" selected>400</option>
+            <option value="600">600</option>
+            <option value="800">800</option>
+          </select>
+        </label>
+      </div>
+      <div class="sim-status" id="statusLine">t = 0</div>
+      <div class="sim-canvas-wrap"><canvas id="simCanvas"></canvas></div>
+      <div class="stuck-chart">
+        <div class="stuck-chart-head">
+          <span class="stuck-chart-title">Cells eaten by the designated target</span>
+          <span class="stuck-chart-now" id="eatChartNow"></span>
+          <span class="buttons stuck-chart-export"><button id="btnExportPng">Export PNG</button></span>
+        </div>
+        <div class="stuck-chart-wrap"><canvas id="eatChart"></canvas><div class="stuck-chart-tip" id="eatChartTip"></div></div>
+      </div>
+
+      <div class="controls">
+        <div class="global-row">
+          <span class="label">Run</span>
+          <div class="ctrl">Steps / frame:
+            <input type="range" id="spfSlider" min="1" max="40" step="1" value="1" />
+            <span class="readout" id="spfVal">1</span>
+          </div>
+          <label class="ctrl">view:
+            <select id="viewSelect">
+              <option value="world" selected>whole field</option>
+              <option value="target">follow target</option>
+            </select>
+          </label>
+          <label class="ctrl"><input type="checkbox" id="headingsCb" checked /> show headings</label>
+          <div class="buttons">
+            <button id="btnPause">Pause</button>
+            <button id="btnReset" class="primary">Reset</button>
+            <button id="btnRandom">New random layout</button>
+          </div>
+        </div>
+        <div class="global-row">
+          <span class="label">Dynamics</span>
+          <div class="ctrl">&nu; (alignment):
+            <input type="range" id="nuSlider" min="0" max="8" step="0.05" value="2.5" />
+            <span class="readout" id="nuVal">2.50</span>
+          </div>
+          <div class="ctrl">Field half-width H:
+            <input type="range" id="halfSlider" min="10" max="150" step="1" value="50" />
+            <span class="readout" id="halfVal">50</span>
+          </div>
+        </div>
+        <div class="global-row">
+          <span class="label" style="color:#f2685f">Target</span>
+          <div class="ctrl">Speed:
+            <input type="range" id="tsSlider" min="0.05" max="1.5" step="0.01" value="0.5" />
+            <span class="readout" id="tsVal">0.50</span>
+          </div>
+          <div class="ctrl">Eat radius:
+            <input type="range" id="erSlider" min="0.1" max="5" step="0.05" value="1" />
+            <span class="readout" id="erVal">1.00</span>
+          </div>
+          <span class="ctrl readout wide" id="eatInfo"></span>
+        </div>
+        <div class="global-row">
+          <span class="label" style="color:#f2685f">Target start</span>
+          <div class="ctrl">x:
+            <input type="range" id="sxSlider" min="-80" max="80" step="1" value="0" />
+            <span class="readout" id="sxVal">0</span>
+          </div>
+          <div class="ctrl">y:
+            <input type="range" id="sySlider" min="-80" max="80" step="1" value="0" />
+            <span class="readout" id="syVal">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>designated_target_random_neighbor — based on designated_target · view source on <a href="https://github.com/ZAKKK23/designated_target_random_neighbor" target="_blank">GitHub</a></footer>
+
+<script src="assets/sim.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
