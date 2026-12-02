@@ -9,8 +9,9 @@
    activates and stays attached to the target for the rest of the run.
    Attached cells move by the VTP rules (repulsion from the nearest
    Delaunay neighbour, alignment with Delaunay neighbours, homing toward
-   the designated target, Voronoi-cell speed governor). Free cells do
-   not move.
+   the designated target, Voronoi-cell speed governor), where the Delaunay
+   triangulation / Voronoi diagram is that of the ATTACHED cells only.
+   Free cells do not move and do not take part in the VTP interactions.
    HOW THE TARGET CHOOSES ITS NEXT CELL (set by MODE):
      "closest"         -> the closest free cell (Euclidean distance)
      "random-neighbor" -> one of its Voronoi neighbours, picked uniformly
@@ -247,7 +248,17 @@ class VTPSim {
     const N = this.N, X = this.X, L = this.L, nu = this.nu, E = this.eaten;
     this.Unext.fill(0); this.U1.fill(0);
     if (this.nEaten === 0 || this.skipDynamics) return;
-    const nbr = delaunayNeighbors(X, N);
+    // VTP among the attached (active) cells only. Free cells are not agents yet,
+    // so they are left out of the triangulation: no repulsion from them, no
+    // alignment with them, and they do not bound the attached cells' Voronoi
+    // cells in the speed governor.
+    const act = [];
+    for (let i = 0; i < N; i++) if (E[i]) act.push(i);
+    const na = act.length, XA = new Float64Array(2 * na);
+    for (let k = 0; k < na; k++) { XA[2 * k] = X[2 * act[k]]; XA[2 * k + 1] = X[2 * act[k] + 1]; }
+    const nbA = na === 2 ? [[1], [0]] : delaunayNeighbors(XA, na);
+    const nbr = new Array(N);
+    for (let k = 0; k < na; k++) nbr[act[k]] = nbA[k].map((q) => act[q]);
     const nx = new Float64Array(N), ny = new Float64Array(N);
     for (let i = 0; i < N; i++) {
       const m = Math.hypot(this.U[2 * i], this.U[2 * i + 1]);
@@ -268,7 +279,7 @@ class VTPSim {
         s = expReciprocal(d / L);
         if (d > 0) { rx = s * (px - X[2 * bj]) / d; ry = s * (py - X[2 * bj + 1]) / d; }
       }
-      // alignment (alignTo.m) with the Delaunay neighbours, times 1/6 (free cells have no heading)
+      // alignment (alignTo.m) with the Delaunay neighbours, times 1/6
       let ax = 0, ay = 0;
       for (const j of nbr[i]) {
         let dp = nx[i] * nx[j] + ny[i] * ny[j];
